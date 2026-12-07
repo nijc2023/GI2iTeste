@@ -22,5 +22,11 @@ python3 -m unittest discover -s "2 - exercicio" -v
 
 ## Read the report
 
-Open `2 - exercicio/relatorio.html` in a web browser for implementation details,
-usage examples, test coverage, execution instructions, and known limitations.
+[Open the HTML technical report](2%20-%20exercicio/relatorio.html) for
+implementation details, usage examples, test coverage, execution instructions,
+and known limitations.
+
+To view the report as a web page locally, open
+`2 - exercicio/relatorio.html` in your browser or use your IDE's preview. IDE
+preview addresses such as `http://localhost:63342/...` only work on the
+computer running that IDE; they are not public links.
