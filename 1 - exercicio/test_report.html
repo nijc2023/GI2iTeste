@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relatório de testes</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f4f6f8; color: #17212b; }
+    body { margin: 0; padding: 2rem; }
+    main { max-width: 1000px; margin: auto; }
+    h1 { margin-bottom: .35rem; }
+    .generated { color: #526170; margin-top: 0; }
+    .overall { padding: 1rem; border-radius: 8px; background: #e6f4ea; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; margin: 1rem 0 1.5rem; }
+    .card { background: white; border: 1px solid #dce2e8; border-radius: 8px; padding: 1rem; }
+    .card span, .card strong { display: block; }
+    .card span { color: #526170; }
+    .card strong { font-size: 1.5rem; margin-top: .25rem; }
+    .table-wrap { overflow-x: auto; background: white; border: 1px solid #dce2e8; border-radius: 8px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .8rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid #e6eaee; }
+    th { background: #f8fafb; }
+    tr:last-child td { border-bottom: 0; }
+    .status { font-weight: 700; white-space: nowrap; }
+    .passed { color: #18753c; }
+    .failed, .error { color: #b42318; }
+    .skipped { color: #946200; }
+    pre { white-space: pre-wrap; margin: 0; font-size: .85rem; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Relatório de testes</h1>
+    <p class="generated">Gerado em 07/12/2026 17:55:35 -03 · Suíte: test*.py</p>
+    <p class="overall"><strong>Todos os testes passaram</strong> — 3 teste(s) executado(s).</p>
+    <section class="cards" aria-label="Resumo dos resultados">
+      <div class="card"><span>Aprovados</span><strong>3</strong></div>
+<div class="card"><span>Falhas</span><strong>0</strong></div>
+<div class="card"><span>Erros</span><strong>0</strong></div>
+<div class="card"><span>Ignorados</span><strong>0</strong></div>
+    </section>
+    <h2>Detalhes por teste</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Teste</th><th>Resultado</th><th>Detalhes</th></tr></thead>
+        <tbody><tr><td><code>test_progress.ProgressTests.test_attempt_mapping_cannot_be_mutated_externally</code></td><td class="status passed">Aprovado</td><td><pre>—</pre></td></tr>
+<tr><td><code>test_progress.ProgressTests.test_old_attempt_completion_is_ignored_after_retry</code></td><td class="status passed">Aprovado</td><td><pre>—</pre></td></tr>
+<tr><td><code>test_progress.ProgressTests.test_repeated_delivery_of_one_step_does_not_finish_an_export</code></td><td class="status passed">Aprovado</td><td><pre>—</pre></td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

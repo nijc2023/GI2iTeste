@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Technical report for the Python implementation of key-value storage and SQLite compaction.">
+  <title>Technical Report — CompactDB in Python</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17212b;
+      background: #f3f6f9;
+      line-height: 1.6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 2rem 1rem; }
+    main { max-width: 1080px; margin: 0 auto; }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { margin-bottom: .35rem; font-size: clamp(2rem, 5vw, 3rem); }
+    h2 { margin-top: 2.2rem; padding-bottom: .45rem; border-bottom: 1px solid #dce3ea; }
+    h3 { margin-top: 1.5rem; }
+    p { max-width: 82ch; }
+    a { color: #0759a5; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { overflow-wrap: anywhere; }
+    pre {
+      overflow-x: auto;
+      padding: 1rem;
+      border-radius: 8px;
+      background: #101923;
+      color: #e8f0f8;
+      line-height: 1.5;
+    }
+    .subtitle { color: #526170; margin-top: 0; }
+    .status {
+      padding: 1rem 1.2rem;
+      border: 1px solid #acd9bb;
+      border-radius: 10px;
+      background: #eaf7ee;
+    }
+    .status strong { color: #176b38; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: .8rem;
+      margin: 1.2rem 0;
+    }
+    .card, .panel {
+      padding: 1rem;
+      border: 1px solid #dce3ea;
+      border-radius: 10px;
+      background: white;
+    }
+    .card span, .card strong { display: block; }
+    .card span { color: #526170; }
+    .card strong { margin-top: .2rem; font-size: 1.3rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid #dce3ea; border-radius: 10px; background: white; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .8rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid #e6eaee; }
+    th { background: #f8fafc; }
+    tr:last-child td { border-bottom: 0; }
+    .ok { color: #176b38; font-weight: 700; white-space: nowrap; }
+    .note { padding: .8rem 1rem; border-left: 4px solid #d59616; background: #fff7e5; }
+    nav ul { padding-left: 1.2rem; }
+    footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #dce3ea; color: #526170; font-size: .9rem; }
+    @media print {
+      :root { background: white; }
+      body { padding: 0; }
+      main { max-width: none; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Technical Report</h1>
+    <p class="subtitle">Persistent key-value storage and compaction with Python and SQLite</p>
+    <p class="status"><strong>Execution result:</strong> 4 tests passed, 0 failures, and 0 errors. Tests were run with Python 3 and <code>unittest</code>.</p>
+  </header>
+
+  <section class="cards" aria-label="Summary">
+    <div class="card"><span>Implementation</span><strong>compact_db.py</strong></div>
+    <div class="card"><span>Tests</span><strong>4 / 4 passed</strong></div>
+    <div class="card"><span>External dependencies</span><strong>None</strong></div>
+    <div class="card"><span>Database</span><strong>SQLite</strong></div>
+  </section>
+
+  <nav class="panel" aria-label="Report contents">
+    <strong>In this report</strong>
+    <ul>
+      <li><a href="#purpose">Purpose and scope</a></li>
+      <li><a href="#files">Files and implementation</a></li>
+      <li><a href="#running">How to run</a></li>
+      <li><a href="#tests">Tests and results</a></li>
+      <li><a href="#example">Usage example</a></li>
+      <li><a href="#limitations">Limitations and recommendations</a></li>
+    </ul>
+  </nav>
+
+  <section id="purpose">
+    <h2>Purpose and scope</h2>
+    <p>A small, runnable Python module was created to provide a persistent key-value API. Data is stored in a SQLite file, with a text bucket and binary keys and values. Compaction uses SQLite's built-in <code>VACUUM</code> command to rebuild the file and reclaim space from freed pages.</p>
+    <p>This deliverable is a standalone implementation inspired by the compaction exercise. It is not a change to bbolt and does not implement the bbolt file format. SQLite is the persistence engine used here; the guarantees and limitations are those of SQLite and this API.</p>
+  </section>
+
+  <section id="files">
+    <h2>Files and implementation</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>File</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><code>compact_db.py</code></td><td>The <code>CompactDB</code> class creates and opens the database, writes, reads, deletes, compacts, and checks integrity.</td></tr>
+          <tr><td><code>test_compact_db.py</code></td><td>Automated tests for compaction, cancellation, writes during compaction, and batch atomicity.</td></tr>
+          <tr><td><code>relatorio.html</code></td><td>This report, which does not require an internet connection.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Data model and durability</h3>
+    <ul>
+      <li>The <code>entries</code> table stores <code>bucket TEXT</code>, <code>key BLOB</code>, and <code>value BLOB</code>. A composite primary key on bucket and key prevents duplicates; <code>WITHOUT ROWID</code> avoids an internal identifier column.</li>
+      <li>WAL mode is enabled during initialization. Each operation creates and closes its own connection, avoiding sharing a SQLite connection between threads.</li>
+      <li><code>PRAGMA synchronous = FULL</code> is set on connections to request more rigorous synchronization of commits with storage.</li>
+      <li>Connections are used as transaction context managers: <code>put_many</code> applies a batch in one transaction, and exceptions trigger a rollback. Individual writes are also committed before returning.</li>
+    </ul>
+
+    <h3>Available API</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Method</th><th>Behavior</th></tr></thead>
+        <tbody>
+          <tr><td><code>CompactDB(path, timeout=30.0)</code></td><td>Creates the parent directory if needed, opens the SQLite file, and ensures the table exists.</td></tr>
+          <tr><td><code>put(bucket, key, value)</code></td><td>Writes or replaces an entry. The bucket must be <code>str</code>, and the key and value must be <code>bytes</code>.</td></tr>
+          <tr><td><code>put_many(entries)</code></td><td>Writes multiple <code>(bucket, key, value)</code> tuples in one atomic transaction. For duplicate keys in a batch, the last write wins.</td></tr>
+          <tr><td><code>get(bucket, key)</code></td><td>Returns the value as bytes, or <code>None</code> if the entry does not exist.</td></tr>
+          <tr><td><code>delete(bucket, key)</code></td><td>Deletes the entry and returns <code>True</code> if an entry was removed; otherwise returns <code>False</code>.</td></tr>
+          <tr><td><code>compact(cancel=None)</code></td><td>Runs <code>VACUUM</code> and checkpoints the WAL. If cancellation is already requested or SQLite interrupts the operation because of it, raises <code>InterruptedError</code>.</td></tr>
+          <tr><td><code>integrity_check()</code></td><td>Returns the result of <code>PRAGMA integrity_check</code>; an intact database returns <code>"ok"</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="running">
+    <h2>How to run</h2>
+    <p>Requirement: Python 3.10 or later. The implementation uses only the standard library, including <code>sqlite3</code> and <code>unittest</code>; no pip packages need to be installed.</p>
+
+    <h3>1. Open a terminal in the project directory</h3>
+    <p>Run the commands below from the project root, which contains the <code>1 - exercicio</code> and <code>2 - exercicio</code> folders. Quotes are required because the folder name contains spaces.</p>
+
+    <h3>2. Check the Python version</h3>
+    <pre><code>python3 --version</code></pre>
+    <p>On Windows, use <code>py --version</code> and replace <code>python3</code> with <code>py</code> in the following commands.</p>
+
+    <h3>3. Run the complete test suite</h3>
+    <pre><code>python3 -m unittest discover -s "2 - exercicio" -v</code></pre>
+    <p>This command discovers and runs all tests in the directory, displays each case, and exits with code zero when all tests pass. Expected result for this version:</p>
+    <pre><code>Ran 4 tests
+OK</code></pre>
+
+    <h3>4. Run a specific test</h3>
+    <pre><code>python3 -m unittest discover -s "2 - exercicio" -p "test_compact_db.py" -v</code></pre>
+    <p>To run a single test, first change to the test directory and provide the fully qualified test name:</p>
+    <pre><code>cd "2 - exercicio"
+python3 -m unittest test_compact_db.CompactDBTests.test_compaction_reclaims_space_and_preserves_entries -v</code></pre>
+  </section>
+
+  <section id="tests">
+    <h2>Tests and results</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Test</th><th>What it verifies</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>test_compaction_reclaims_space_and_preserves_entries</code></td>
+            <td>Writes 80 large values, deletes 70, checkpoints the WAL, measures the file, compacts it, requires the file to shrink, reopens the database, and compares the 10 remaining values. It also requires an integrity result of <code>ok</code>.</td>
+            <td class="ok">Passed</td>
+          </tr>
+          <tr>
+            <td><code>test_cancelled_compaction_leaves_database_usable</code></td>
+            <td>Sets the cancellation event before compaction, expects <code>InterruptedError</code>, reopens the database, and checks the value and integrity.</td>
+            <td class="ok">Passed</td>
+          </tr>
+          <tr>
+            <td><code>test_committed_writes_survive_concurrent_compaction</code></td>
+            <td>Starts a thread that writes 30 entries while compaction runs; verifies that the thread finishes without exceptions, the values are present after reopening, and the database is intact.</td>
+            <td class="ok">Passed</td>
+          </tr>
+          <tr>
+            <td><code>test_put_many_is_atomic</code></td>
+            <td>Passes a key with an invalid type, expects <code>TypeError</code>, and confirms that the valid entry earlier in the same batch was not written.</td>
+            <td class="ok">Passed</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The validation run in this environment completed with <strong>4 tests run in 0.068 seconds, all passing</strong>. Tests use a temporary directory and remove the data files afterward.</p>
+  </section>
+
+  <section id="example">
+    <h2>Usage example</h2>
+    <p>Create a Python file in the <code>2 - exercicio</code> folder, or run this snippet from that directory:</p>
+    <pre><code>from compact_db import CompactDB
+
+db = CompactDB("dados/app.sqlite")
+db.put("customers", b"42", b"Ana")
+
+name = db.get("customers", b"42")
+print(name)  # b'Ana'
+
+deleted = db.delete("customers", b"42")
+print(deleted)  # True
+
+db.compact()
+print(db.integrity_check())  # ok</code></pre>
+    <p>To request cancellation, pass a <code>threading.Event</code>. Setting it before the call cancels immediately; if SQLite interrupts the operation while it is running, the API converts that interruption to <code>InterruptedError</code>.</p>
+    <pre><code>import threading
+from compact_db import CompactDB
+
+db = CompactDB("dados/app.sqlite")
+cancel = threading.Event()
+
+# Set this from another thread or according to application policy:
+cancel.set()
+
+try:
+    db.compact(cancel)
+except InterruptedError:
+    print("Compaction cancelled; validate the database before continuing.")
+
+assert db.integrity_check() == "ok"</code></pre>
+  </section>
+
+  <section id="limitations">
+    <h2>Limitations and recommendations</h2>
+    <ul>
+      <li><strong>Cancellation:</strong> the automated test covers an event set before the call. There is not yet a deterministic test for cancellation during a long-running <code>VACUUM</code>. SQLite receives a progress callback every 1,000 virtual machine instructions to check the event.</li>
+      <li><strong>Concurrency:</strong> the test starts the writer thread before compaction, but does not use a synchronization barrier to prove that writes occurred simultaneously with <code>VACUUM</code>. A stress suite should repeat scenarios with barriers, multiple threads, and a larger database. SQLite may briefly block writers; connections wait up to the configured timeout.</li>
+      <li><strong>Abrupt process termination:</strong> this suite does not kill subprocesses during compaction or test recovery after forced termination. Recovery relies on SQLite's transactional properties and should be validated with dedicated tests if required for production.</li>
+      <li><strong>Temporary space:</strong> <code>VACUUM</code> rebuilds the database and may require additional temporary space. Ensure enough free disk space, especially for large files.</li>
+      <li><strong>WAL and backups:</strong> with WAL enabled, auxiliary files may exist alongside the database. Do not copy only the main file while the database is open; use SQLite's backup API or close/quiesce the database and run an appropriate checkpoint.</li>
+      <li><strong>Checkpoint:</strong> after <code>VACUUM</code>, the code requests <code>wal_checkpoint(TRUNCATE)</code>. If other connections hold open read transactions, SQLite's checkpoint rules may prevent truncating the WAL at that time.</li>
+      <li><strong>Compatibility and features:</strong> bbolt format migration, nested bucket APIs, numeric sequences, a CLI, and explicitly tested multi-process support are not included. Use the SQLite library bundled with your Python distribution and back up important data before compaction.</li>
+    </ul>
+    <p class="note"><strong>Recommended use:</strong> run the test suite before integrating changes, keep verifiable backups, monitor available disk space, and check <code>integrity_check()</code> after maintenance. For production, extend the current tests with stress tests, cancellation during execution, and recovery after abrupt termination.</p>
+  </section>
+
+  <footer>
+    Report for the implementation located in <code>2 - exercicio/</code>. This document can be opened directly in a browser and printed or saved as a PDF.
+  </footer>
+</main>
+</body>
+</html>
